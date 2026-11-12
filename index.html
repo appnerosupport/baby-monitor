@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7b8cde">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Baby Monitor</title>
+<style>
+  :root{
+    --bg:#fdf8f4; --card:#ffffff; --ink:#3a3340; --muted:#8a8190; --line:#eee5df; --soft:#f6f0eb;
+    --sleep:#7b8cde; --night:#5a64a8; --wake:#f2b84b; --food:#e98a8a; --diaper:#6cc3b5; --other:#b39ddb; --ok:#5fb98a;
+    --shadow:0 2px 10px rgba(60,40,50,.07);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1d1a22; --card:#29252f; --ink:#f1ecf4; --muted:#a49cab; --line:#3a3442; --soft:#322d39; --shadow:none; }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+  button{font:inherit;color:inherit}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  h1{font-size:1.4rem;margin:0}
+  .muted{color:var(--muted)}
+  .hdr-r{display:flex;align-items:center;gap:10px}
+  #clock{font-size:1.25rem;font-variant-numeric:tabular-nums}
+  .icon-btn{border:none;background:var(--card);box-shadow:var(--shadow);border-radius:12px;width:40px;height:40px;cursor:pointer;font-size:1.15rem}
+
+  .tabs{display:flex;gap:6px;background:var(--card);padding:5px;border-radius:14px;box-shadow:var(--shadow);margin-bottom:16px;position:sticky;top:6px;z-index:5}
+  .tabs button{flex:1;border:none;background:none;color:var(--muted);font-weight:600;padding:9px 4px;border-radius:10px;cursor:pointer}
+  .tabs button.on{background:var(--sleep);color:#fff}
+
+  /* ---- Agora ---- */
+  .status{background:var(--card);border-radius:20px;padding:18px 16px 14px;box-shadow:var(--shadow);margin-bottom:12px;border-top:6px solid var(--wake)}
+  .status.sleeping{border-top-color:var(--sleep)}
+  .status.night{border-top-color:var(--night)}
+  .st-main{text-align:center}
+  .st-main small{display:block;color:var(--muted)}
+  .st-main b{display:block;font-size:2.4rem;line-height:1.15;font-variant-numeric:tabular-nums}
+  .ww{margin:10px 4px 2px}
+  .ww-bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+  .ww-bar div{height:100%;border-radius:5px;transition:width .3s}
+  .ww small{display:block;text-align:center;color:var(--muted);margin-top:4px;font-size:.82rem}
+  .st-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .st-row div{text-align:center}
+  .st-row small{display:block;color:var(--muted);font-size:.75rem}
+  .st-row b{font-variant-numeric:tabular-nums;font-size:1.02rem}
+  .st-row i{display:block;font-style:normal;color:var(--muted);font-size:.75rem}
+
+  .toggle{width:100%;border:none;border-radius:20px;padding:20px;font-size:1.35rem;font-weight:700;color:#fff;background:var(--c);box-shadow:var(--shadow);cursor:pointer;margin-bottom:12px;transition:transform .08s}
+  .toggle:active,.btn:active{transform:scale(.97)}
+  .when{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--muted);font-size:.9rem;flex-wrap:wrap}
+  .when select,.when input{font:inherit;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin-bottom:8px}
+  .btn{border:none;border-radius:16px;padding:14px 6px;background:var(--card);box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;border-bottom:4px solid var(--c);transition:transform .08s}
+  .btn .ico{font-size:2rem;line-height:1}
+  .btn span{font-weight:600;font-size:.88rem;text-align:center}
+
+  h2{font-size:1.02rem;margin:20px 0 8px}
+  .list{list-style:none;margin:0;padding:0;background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+  .list li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .list li:last-child{border-bottom:none}
+  .list .t{font-variant-numeric:tabular-nums;color:var(--muted);width:52px;flex:none;font-size:.9rem}
+  .list .i{font-size:1.3rem}
+  .list .d{flex:1;min-width:0}
+  .list .d small{display:block;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .empty{padding:22px;text-align:center;color:var(--muted)}
+
+  /* ---- Rotina ---- */
+  .daynav{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .daynav button{border:none;background:var(--card);box-shadow:var(--shadow);border-radius:12px;width:44px;height:44px;cursor:pointer;font-size:1rem}
+  .daynav button:disabled{opacity:.35;cursor:default}
+  .daynav div{flex:1;text-align:center}
+  .daynav b{display:block;font-size:1.1rem}
+  .daynav small{color:var(--muted);font-size:.8rem}
+  .link{border:none;background:none;color:var(--sleep);cursor:pointer;display:block;margin:0 auto 6px;font-size:.88rem;padding:4px}
+  .summary{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+  .chip{background:var(--card);border-radius:999px;padding:4px 11px;font-size:.84rem;box-shadow:var(--shadow);white-space:nowrap}
+  .timeline{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:6px 0;margin-bottom:12px}
+  .tl{padding:7px 14px;cursor:pointer}
+  .tl:hover{background:var(--soft)}
+  .tl-main{display:flex;align-items:center;gap:10px;margin-top:4px;border-left:5px solid var(--c);padding-left:10px}
+  .tl-main .tm{font-weight:700;font-variant-numeric:tabular-nums;font-size:1.05rem}
+  .tl-main .what{font-weight:700;flex:1}
+  .badge{background:var(--c);color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tl-sub{padding-left:34px;display:flex;gap:8px;align-items:baseline}
+  .tl-sub .tm{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.88rem;margin-left:auto;padding-left:8px}
+  .tl-sub .ico{width:20px;text-align:center;flex:none}
+  .tl-sub .lab{flex:1;min-width:0}
+  .tl .notes{display:block;color:var(--muted);font-size:.85rem;margin-top:2px;white-space:pre-line}
+  .tl-main + .notes-row{padding-left:34px}
+  .tl-note{padding-left:34px;color:var(--ink);font-style:italic;white-space:pre-line;font-size:.92rem}
+  .tl-live{padding-left:34px;color:var(--sleep);font-weight:600;font-size:.9rem}
+  .actions{display:flex;gap:10px;margin-bottom:14px}
+  .actions button{flex:1;border:none;border-radius:14px;padding:13px;background:var(--card);box-shadow:var(--shadow);cursor:pointer;font-weight:600}
+  .actions .primary{background:var(--sleep);color:#fff}
+  details.tools{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px}
+  details.tools summary{cursor:pointer;color:var(--muted);font-weight:600}
+  .toolrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .toolrow button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 12px;cursor:pointer;font-size:.88rem}
+
+  /* ---- Indicadores ---- */
+  .tablewrap{background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow-x:auto;margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  thead th{color:var(--muted);font-weight:600;font-size:.8rem}
+  tr.grp td{background:var(--soft);font-weight:700;font-size:.84rem;color:var(--muted);text-align:left}
+  tr:last-child td{border-bottom:none}
+  .note{color:var(--muted);font-size:.8rem;margin:0 0 14px}
+  .bars{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:14px}
+  .bar{display:grid;grid-template-columns:62px 1fr 58px;align-items:center;gap:8px;font-size:.82rem;margin:5px 0}
+  .bar .tr{height:14px;background:var(--line);border-radius:7px;overflow:hidden;display:flex}
+  .bar .fl{height:100%}
+  .bar .v{text-align:right;font-variant-numeric:tabular-nums}
+  .bar .l{color:var(--muted)}
+  .legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-bottom:6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
+  /* ---- diálogo / toast ---- */
+  dialog{border:none;border-radius:20px;background:var(--card);color:var(--ink);padding:18px;width:min(94vw,420px);max-height:90vh;overflow:auto}
+  dialog::backdrop{background:rgba(0,0,0,.4)}
+  dialog h3{margin:0 0 6px}
+  .lbl{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 5px}
+  dialog input:not([type=radio]):not([type=checkbox]),dialog select,dialog textarea{width:100%;font:inherit;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  dialog textarea{resize:vertical}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .chip-opt input{position:absolute;opacity:0;pointer-events:none}
+  .chip-opt span,.chip-btn{display:inline-block;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.9rem;user-select:none}
+  .chip-opt input:checked + span{background:var(--sleep);border-color:var(--sleep);color:#fff}
+  .chip-opt input:focus-visible + span{outline:2px solid var(--sleep);outline-offset:2px}
+  .row{display:flex;gap:8px;align-items:center;margin-top:16px}
+  .row .sp{flex:1}
+  .row button{padding:9px 14px;border-radius:10px;border:none;cursor:pointer}
+  .ok{background:var(--sleep);color:#fff;font-weight:600}
+  .cancel{background:var(--line)}
+  .danger{background:none;color:var(--food);border:1px solid var(--food) !important}
+  .danger.armed{background:var(--food);color:#fff}
+  .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 8px 10px 18px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:92vw;z-index:20}
+  .toast.on{opacity:1;pointer-events:auto}
+  .toast button{border:none;background:var(--sleep);color:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-weight:600;white-space:nowrap}
+  .toast button[hidden]{display:none}
+  #toastMsg{padding-right:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1 id="title">👶 Baby Monitor</h1></div>
+    <div class="hdr-r"><button class="icon-btn" id="syncBtn" title="Sincronização" aria-label="Sincronização">📱</button><span id="clock"></span><button class="icon-btn" id="cfgBtn" title="Configurações" aria-label="Configurações">⚙️</button></div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="agora" class="on">⏱️ Agora</button>
+    <button data-tab="rotina">📋 Rotina</button>
+    <button data-tab="ind">📊 Indicadores</button>
+  </nav>
+
+  <!-- ============ AGORA ============ -->
+  <section id="tab-agora">
+    <div class="status" id="status">
+      <div class="st-main"><small id="stLbl"></small><b id="stTime">—</b><small id="stSince"></small></div>
+      <div class="ww" id="ww" hidden><div class="ww-bar"><div id="wwFill"></div></div><small id="wwTxt"></small></div>
+      <div class="st-row">
+        <div><small>última mamada</small><b id="stFeed">—</b><i id="stFeedAt"></i></div>
+        <div><small>última fralda</small><b id="stDiaper">—</b><i id="stDiaperAt"></i></div>
+        <div><small>sono hoje</small><b id="stSleep">—</b><i id="stNaps"></i></div>
+      </div>
+    </div>
+
+    <button class="toggle" id="toggle"></button>
+
+    <div class="when">
+      Registrar como:
+      <select id="whenSel">
+        <option value="0">agora</option>
+        <option value="5">há 5 min</option>
+        <option value="10">há 10 min</option>
+        <option value="15">há 15 min</option>
+        <option value="30">há 30 min</option>
+        <option value="60">há 1 hora</option>
+        <option value="custom">outro horário…</option>
+      </select>
+      <input type="time" id="whenTime" hidden>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <h2>Últimos registros <small class="muted">(toque para editar)</small></h2>
+    <ul class="list" id="recent"></ul>
+  </section>
+
+  <!-- ============ ROTINA ============ -->
+  <section id="tab-rotina" hidden>
+    <div class="daynav">
+      <button id="prev" aria-label="Dia anterior">◀</button>
+      <div><b id="dayTitle"></b><small id="daySub"></small></div>
+      <button id="next" aria-label="Próximo dia">▶</button>
+    </div>
+    <button class="link" id="todayBtn">voltar para hoje</button>
+    <div class="summary" id="summary"></div>
+    <div class="timeline" id="timeline"></div>
+    <div class="actions">
+      <button class="primary" id="copyBtn">📋 Copiar texto</button>
+      <button id="shareBtn">📤 Compartilhar</button>
+    </div>
+    <details class="tools">
+      <summary>Dados e importação</summary>
+      <div class="toolrow">
+        <button id="importBtn">📥 Importar anotação de texto</button>
+        <button id="backupBtn">💾 Backup (.json)</button>
+        <button id="restoreBtn">📂 Restaurar backup</button>
+        <button id="csvBtn">⬇ Exportar CSV</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ INDICADORES ============ -->
+  <section id="tab-ind" hidden>
+    <div class="tablewrap"><table id="kpi"></table></div>
+    <p class="note">Médias por dia, considerando só os dias com registros. O "dia" começa no horário definido em ⚙️ (sono antes desse horário conta como noite do dia anterior).</p>
+    <h2>😴 Sono por dia — últimos 14 dias</h2>
+    <div class="bars"><div class="legend"><span><i style="background:var(--sleep)"></i>sonecas</span><span><i style="background:var(--night)"></i>noite</span></div><div id="barsSono"></div></div>
+    <h2>🤱 Mamadas por dia — últimos 14 dias</h2>
+    <div class="bars" id="barsMama"></div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form id="dlgForm" novalidate>
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody"></div>
+    <div class="row" id="dlgRow"></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastAct" hidden></button></div>
+
+<script src="core.js" charset="utf-8"></script>
+<script src="sync.js" charset="utf-8"></script>
+<script>
+const { hhmm, dur, pad } = BM;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'babymonitor.v1';
+const DAY = 86400000;
+
+/* ---------- tipos de registro ---------- */
+const TYPES = {
+  mamou:     {ico:'🤱', label:'Mamá',         c:'--food',   quick:true, fields:[{k:'lado',l:'Lado',chips:['Esquerdo','Direito','Os dois']},{k:'min',num:'Duração (min)'}]},
+  fralda:    {ico:'🧷', label:'Fralda (TF)',  c:'--diaper', fields:[{k:'conteudo',l:'Conteúdo',multi:['xixi','cocô'],req:'Marque xixi e/ou cocô'}]},
+  comeu:     {ico:'🥣', label:'Refeição',     c:'--food',   fields:[{k:'refeicao',l:'Qual refeição',chips:['Café da manhã','Almoço','Lanche','Jantar','Fruta'],free:'ou escreva (ex.: papinha de abóbora)'},{k:'aceitou',l:'Como foi',chips:['comeu bem','comeu pouco','recusou']}]},
+  mamadeira: {ico:'🍼', label:'Mamadeira',    c:'--food',   fields:[{k:'ml',num:'Quantidade (ml)'}]},
+  remedio:   {ico:'💊', label:'Remédio',      c:'--other',  fields:[{k:'nome',text:'Qual remédio / dose?',suggest:true,req:'Informe o remédio'}]},
+  atividade: {ico:'🧸', label:'Atividade',    c:'--other',  fields:[{k:'qual',l:'Onde / o quê',chips:['Berço','Tapetinho','Colo','Mesa com mamãe e papai','Passeio','Brincadeira'],free:'ou escreva outra',req:'Escolha ou escreva a atividade'}]},
+  banho:     {ico:'🛁', label:'Banho',        c:'--other',  quick:true},
+  chorou:    {ico:'😢', label:'Choro/cólica', c:'--other',  fields:[{k:'tipo',l:'Tipo',chips:['choro','cólica','irritado','gases']}]},
+  febre:     {ico:'🌡️', label:'Temperatura',  c:'--other',  fields:[{k:'temp',num:'Temperatura (°C)',step:'0.1',req:'Informe a temperatura'}]},
+  nota:      {ico:'📝', label:'Anotação',     c:'--other',  noteReq:true},
+  dormiu:    {ico:'😴', label:'Dormiu',       c:'--sleep',  fields:[{k:'como',l:'Como dormiu',chips:['no peito','no colo','no berço','no carrinho','sozinho']}]},
+  acordou:   {ico:'🌞', label:'Acordou',      c:'--wake',   fields:[{k:'motivo',l:'Por que acordou',chips:['espontâneo','fome','cólica','fralda','barulho']}]},
+  xixi:      {ico:'💧', label:'Xixi',         c:'--diaper', hidden:true},
+  coco:      {ico:'💩', label:'Cocô',         c:'--diaper', hidden:true},
+};
+const tinfo = type => TYPES[type] || {ico:'•', label:type, c:'--other'};
+
+/* ---------- dados ---------- */
+function load(){
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  d = d || {};
+  d.events = Array.isArray(d.events) ? d.events : [];
+  d.cfg = { ...BM.DEFAULT_CFG, name: d.name || BM.DEFAULT_CFG.name, ...(d.cfg || {}) };
+  d.events.sort((a,b)=>a.ts-b.ts);
+  return d;
+}
+let db = load();
+const cfg = () => db.cfg;
+function save(){
+  db.name = db.cfg.name;
+  db.events.sort((a,b)=>a.ts-b.ts);
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { toast('⚠️ Não foi possível salvar no aparelho'); }
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+/* ---------- utilidades ---------- */
+function toast(msg, act){
+  const t = $('toast'), b = $('toastAct');
+  $('toastMsg').textContent = msg;
+  b.hidden = !act;
+  if (act){ b.textContent = act.label; b.onclick = () => { t.classList.remove('on'); act.fn(); }; }
+  t.classList.add('on'); clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove('on'), act ? 5000 : 2200);
+}
+const toLocalInput = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${hhmm(ts)}`; };
+const fromLocalInput = v => { const t = new Date(v).getTime(); return isNaN(t) ? null : t; };
+const ago = ts => dur(Date.now() - ts);
+
+function chosenTime(){
+  const v = $('whenSel').value;
+  if (v === 'custom'){
+    const [h,m] = ($('whenTime').value || hhmm(Date.now())).split(':').map(Number);
+    const d = new Date(); d.setHours(h, m, 0, 0);
+    if (d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1);
+    return d.getTime();
+  }
+  const d = new Date(Date.now() - Number(v) * 60000); d.setSeconds(0, 0);
+  return d.getTime();
+}
+function resetWhen(){ $('whenSel').value = '0'; $('whenTime').hidden = true; }
+$('whenSel').onchange = e => { const c = e.target.value === 'custom'; $('whenTime').hidden = !c; if (c) $('whenTime').value = hhmm(Date.now()); };
+
+/* ---------- formulário de registro / edição ---------- */
+function chipGroup(name, opts, multi, sel){
+  const s = [].concat(sel ?? []);
+  return `<div class="chips">${opts.map(o => `<label class="chip-opt"><input type="${multi?'checkbox':'radio'}" name="${name}" value="${esc(o)}"${s.includes(o)?' checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`;
+}
+function wireChips(root){
+  // permite desmarcar um chip de escolha única tocando nele de novo
+  root.querySelectorAll('.chip-opt').forEach(l => {
+    const i = l.querySelector('input'); if (i.type !== 'radio') return;
+    l.addEventListener('pointerdown', () => { i._was = i.checked; });
+    i.addEventListener('click', () => { if (i._was) { i.checked = false; i._was = false; } });
+  });
+}
+function remedySuggestions(){
+  const m = new Map();
+  for (let k = db.events.length - 1; k >= 0 && m.size < 6; k--){
+    const e = db.events[k];
+    if (e.type === 'remedio'){ const n = (e.extra?.nome || '').trim(); if (n && !m.has(n.toLowerCase())) m.set(n.toLowerCase(), n); }
+  }
+  return [...m.values()];
+}
+
+function openForm(type, ev){
+  const t = tinfo(type), x = ev?.extra || {}, isEdit = !!ev, c = cfg();
+  let h = `<label class="lbl">Horário</label><input type="datetime-local" name="_ts" value="${toLocalInput(ev ? ev.ts : chosenTime())}">`;
+  for (const f of t.fields || []){
+    if (f.chips){
+      const cur = x[f.k], inList = f.chips.includes(cur);
+      h += `<label class="lbl">${esc(f.l)}</label>` + chipGroup(f.k, f.chips, false, inList ? cur : null);
+      if (f.free) h += `<input name="${f.k}_outro" placeholder="${esc(f.free)}" value="${esc(cur && !inList ? cur : '')}" autocomplete="off">`;
+    } else if (f.multi){
+      h += `<label class="lbl">${esc(f.l)}</label>` + chipGroup(f.k, f.multi, true, x[f.k]);
+    } else if (f.num){
+      h += `<label class="lbl">${esc(f.num)}</label><input name="${f.k}" type="number" inputmode="decimal" step="${f.step || '1'}" min="0" value="${esc(x[f.k] ?? '')}">`;
+    } else if (f.text){
+      h += `<label class="lbl">${esc(f.text)}</label><input name="${f.k}" value="${esc(x[f.k] ?? '')}" autocomplete="off" placeholder="Ex.: Adtil e Ferro">`;
+      if (f.suggest){ const s = remedySuggestions(); if (s.length) h += `<div class="chips" style="margin-top:6px">${s.map(n => `<button type="button" class="chip-btn" data-fill="${f.k}" data-v="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`; }
+    }
+  }
+  if (c.caregivers.length) h += `<label class="lbl">Quem estava com ele (opcional)</label>` + chipGroup('quem', c.caregivers, false, x.quem);
+  h += `<label class="lbl">${t.noteReq ? 'Anotação' : 'Observação (opcional)'}</label>
+        <textarea name="nota" rows="${t.noteReq ? 5 : 2}" placeholder="${t.noteReq ? 'Ex.: TSM - dormiu bem, acordou 2x para mamar…' : 'Ex.: dormiu no peito, estava irritado…'}">${esc(x.nota || '')}</textarea>`;
+
+  $('dlgTitle').textContent = `${t.ico} ${isEdit ? 'Editar · ' : ''}${t.label}`;
+  $('dlgBody').innerHTML = h;
+  wireChips($('dlgBody'));
+  $('dlgBody').querySelectorAll('[data-fill]').forEach(b => b.onclick = () => {
+    const i = $('dlgBody').querySelector(`[name="${b.dataset.fill}"]`);
+    i.value = i.value.trim() ? i.value.trim() + ' e ' + b.dataset.v : b.dataset.v;
+  });
+  $('dlgRow').innerHTML = `${isEdit ? '<button type="button" class="danger" id="dlgDel">Apagar</button>' : ''}<span class="sp"></span>
+    <button type="button" class="cancel" id="dlgCancel">Cancelar</button><button type="submit" class="ok">Salvar</button>`;
+  const dlg = $('dlg');
+  $('dlgCancel').onclick = () => dlg.close();
+  if (isEdit) $('dlgDel').onclick = e => {
+    const b = e.currentTarget;
+    if (!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent = 'Toque de novo p/ apagar'; return; }
+    db.events = db.events.filter(z => z.id !== ev.id); save(); BMSync.markDeleted(ev.id); dlg.close(); render(); toast('Registro apagado');
+  };
+  $('dlgForm').onsubmit = e => {
+    e.preventDefault();
+    const fd = new FormData($('dlgForm')), extra = {};
+    for (const f of t.fields || []){
+      if (f.multi){ const v = fd.getAll(f.k); if (v.length) extra[f.k] = v; }
+      else {
+        let v = String(fd.get(f.k) || '').trim();
+        if (f.free){ const o = String(fd.get(f.k + '_outro') || '').trim(); if (o) v = o; }
+        if (v) extra[f.k] = v;
+      }
+      if (f.req && !extra[f.k]){ toast(f.req); return; }
+    }
+    const quem = String(fd.get('quem') || ''); if (quem) extra.quem = quem;
+    const nota = String(fd.get('nota') || '').trim(); if (nota) extra.nota = nota;
+    if (t.noteReq && !nota){ toast('Escreva a anotação'); return; }
+    const ts = fromLocalInput(fd.get('_ts')); if (!ts){ toast('Horário inválido'); return; }
+    const target = ev || { id: newId(), type };
+    Object.assign(target, { ts, extra, mtime: Date.now() });
+    if (!ev) db.events.push(target);
+    save(); BMSync.mark(target.id); dlg.close(); resetWhen(); render();
+    toast(`${t.ico} ${BM.label({type, extra})} às ${hhmm(ts)}${isEdit ? ' (atualizado)' : ''}`);
+  };
+  dlg.showModal();
+}
+
+function quick(type){
+  const ts = chosenTime(), ev = { id: newId(), type, ts, extra: {}, mtime: Date.now() };
+  db.events.push(ev); save(); BMSync.mark(ev.id); resetWhen(); render();
+  const t = tinfo(type);
+  toast(`${t.ico} ${t.label} às ${hhmm(ts)}`, { label: '+ detalhes', fn: () => openForm(type, ev) });
+}
+
+/* ---------- botões ---------- */
+for (const [k, t] of Object.entries(TYPES)){
+  if (t.hidden) continue;
+  const b = document.createElement('button');
+  b.className = 'btn'; b.style.setProperty('--c', `var(${t.c})`);
+  b.innerHTML = `<div class="ico">${t.ico}</div><span>${t.label}</span>`;
+  b.onclick = () => t.quick ? quick(k) : openForm(k);
+  $('grid').appendChild(b);
+}
+$('toggle').onclick = () => quick(currentSleep().sleeping ? 'acordou' : 'dormiu');
+
+/* ---------- estado atual ---------- */
+function currentSleep(){
+  const now = Date.now();
+  for (let k = db.events.length - 1; k >= 0; k--){
+    const e = db.events[k];
+    if (e.ts > now + 60000) continue;
+    if (e.type === 'dormiu' || e.type === 'acordou') return { sleeping: e.type === 'dormiu', ev: e };
+  }
+  return { sleeping: false, ev: null };
+}
+function lastOf(pred){ const now = Date.now(); for (let k = db.events.length - 1; k >= 0; k--){ const e = db.events[k]; if (e.ts <= now + 60000 && pred(e)) return e; } return null; }
+
+function renderStatus(){
+  const now = Date.now(), c = cfg(), { sleeping, ev } = currentSleep();
+  const st = $('status');
+  st.classList.toggle('sleeping', sleeping);
+  st.classList.toggle('night', sleeping && BM.isNight(ev.ts, c));
+  $('ww').hidden = true;
+  if (!ev){
+    $('stLbl').textContent = 'Comece registrando quando ele dormir ou acordar';
+    $('stTime').textContent = '—'; $('stSince').textContent = '';
+  } else if (sleeping){
+    $('stLbl').textContent = BM.isNight(ev.ts, c) ? '🌙 Dormindo (noite) há' : '😴 Dormindo (soneca) há';
+    $('stTime').textContent = dur(now - ev.ts);
+    $('stSince').textContent = `desde ${hhmm(ev.ts)}`;
+  } else {
+    $('stLbl').textContent = '🌞 Acordado há (TA)';
+    $('stTime').textContent = dur(now - ev.ts);
+    $('stSince').textContent = `desde ${hhmm(ev.ts)}`;
+    const win = Number(c.wakeWindowMin) || 0;
+    if (win > 0){
+      const el = now - ev.ts, p = el / (win * 60000);
+      $('ww').hidden = false;
+      $('wwFill').style.width = Math.min(100, p * 100).toFixed(1) + '%';
+      $('wwFill').style.background = `var(${p < .8 ? '--ok' : p < 1 ? '--wake' : '--food'})`;
+      $('wwTxt').textContent = p < 1
+        ? `Janela de ${dur(win*60000)} · próxima soneca por volta de ${hhmm(ev.ts + win*60000)}`
+        : `Passou ${dur(el - win*60000)} da janela de ${dur(win*60000)} — hora de dormir 😴`;
+    }
+  }
+  const tg = $('toggle');
+  tg.textContent = sleeping ? '🌞  Acordou' : '😴  Dormiu';
+  tg.style.setProperty('--c', `var(${sleeping ? '--wake' : '--sleep'})`);
+
+  const lf = lastOf(BM.isFeed);
+  $('stFeed').textContent = lf ? ago(lf.ts) : '—'; $('stFeedAt').textContent = lf ? 'às ' + hhmm(lf.ts) : '';
+  const ld = lastOf(e => e.type === 'fralda' || e.type === 'xixi' || e.type === 'coco');
+  $('stDiaper').textContent = ld ? ago(ld.ts) : '—'; $('stDiaperAt').textContent = ld ? 'às ' + hhmm(ld.ts) : '';
+  const s = BM.daySummary(db.events, c, BM.dayStart(now, c), now);
+  $('stSleep').textContent = s.sleepMs ? dur(s.sleepMs) : '—';
+  $('stNaps').textContent = s.naps ? `${s.naps} soneca${s.naps > 1 ? 's' : ''}` : '';
+}
+
+function detailOf(e, info){
+  const i = info[e.id] || {}, parts = [];
+  if (e.type === 'dormiu' && i.awake != null) parts.push('TA ' + dur(i.awake));
+  if (e.type === 'acordou' && i.sleep != null) parts.push(`TS${i.napN || ''} ${dur(i.sleep)}`);
+  if (e.type === 'nota') parts.push(e.extra?.nota || '');
+  parts.push(...BM.noteLines(e));
+  return parts.filter(Boolean).join(' · ');
+}
+
+function renderRecent(){
+  const info = BM.annotate(db.events, cfg());
+  const list = $('recent'), last = db.events.slice(-8).reverse();
+  if (!last.length){ list.innerHTML = `<div class="empty">Nenhum registro ainda.<br>Toque em “Dormiu”, “Mamá”, “Fralda”… acima.</div>`; return; }
+  const today = new Date().toDateString();
+  list.innerHTML = '';
+  for (const e of last){
+    const t = tinfo(e.type), det = detailOf(e, info), d = new Date(e.ts);
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="t">${hhmm(e.ts)}${d.toDateString() !== today ? `<br><small>${pad(d.getDate())}/${pad(d.getMonth()+1)}</small>` : ''}</span>
+      <span class="i">${t.ico}</span><span class="d">${esc(BM.label(e))}${det ? `<small>${esc(det)}</small>` : ''}</span>`;
+    li.onclick = () => openForm(e.type, e);
+    list.appendChild(li);
+  }
+}
+
+/* ---------- Rotina (formato da anotação) ---------- */
+let viewDay = BM.dayStart(Date.now(), cfg());
+function renderRotina(){
+  const c = cfg(), now = Date.now(), d0 = viewDay, today = BM.dayStart(now, c);
+  const dd = new Date(d0);
+  $('dayTitle').textContent = (d0 === today ? 'Hoje · ' : d0 === BM.shiftDay(today, -1) ? 'Ontem · ' : '') +
+    dd.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+  $('daySub').textContent = `das ${pad(c.dayStartH)}:00 às ${pad(c.dayStartH)}:00 do dia seguinte`;
+  $('next').disabled = d0 >= today;
+  $('todayBtn').hidden = d0 === today;
+
+  const s = BM.daySummary(db.events, c, d0, now);
+  const chips = [
+    `😴 ${s.naps} soneca${s.naps === 1 ? '' : 's'} · ${dur(s.napMs)}`,
+    `🌙 noite ${dur(s.nightMs)}`,
+    `💤 total ${dur(s.sleepMs)}`,
+    s.taAvg != null ? `⏳ TA médio ${dur(s.taAvg)} (máx ${dur(s.taMax)})` : '',
+    `🤱 ${s.feeds} mamada${s.feeds === 1 ? '' : 's'}${s.ml ? ` · ${s.ml} ml` : ''}`,
+    s.meals ? `🥣 ${s.meals} refeiç${s.meals === 1 ? 'ão' : 'ões'}` : '',
+    `💧 ${s.xixi} xixi`, `💩 ${s.coco} cocô`,
+  ].filter(Boolean);
+  $('summary').innerHTML = chips.map(x => `<span class="chip">${esc(x)}</span>`).join('');
+
+  const tl = $('timeline');
+  if (!s.evs.length){ tl.innerHTML = `<div class="empty">Nenhum registro neste dia.</div>`; return; }
+  tl.innerHTML = '';
+  for (const e of s.evs){
+    const i = s.info[e.id] || {}, t = tinfo(e.type), notes = BM.noteLines(e);
+    const div = document.createElement('div');
+    if (e.type === 'dormiu' || e.type === 'acordou'){
+      const color = e.type === 'acordou' ? '--wake' : (i.night ? '--night' : '--sleep');
+      let badge = '';
+      if (e.type === 'dormiu' && i.awake != null) badge = `TA ${dur(i.awake)}`;
+      if (e.type === 'acordou' && i.sleep != null) badge = `TS${i.napN || ''} ${dur(i.sleep)}`;
+      div.className = 'tl';
+      div.innerHTML = `<div class="tl-main" style="--c:var(${color})"><span class="tm">${hhmm(e.ts)}</span><span class="what">${t.ico} ${e.type}</span>${badge ? `<span class="badge" style="--c:var(${e.type === 'acordou' ? (i.night ? '--night' : '--sleep') : '--wake'})">${badge}</span>` : ''}</div>` +
+        (notes.length ? `<span class="notes" style="padding-left:34px">${notes.map(n => '– ' + esc(n)).join('\n')}</span>` : '');
+    } else if (e.type === 'nota'){
+      div.className = 'tl tl-note';
+      div.textContent = '📝 ' + (e.extra?.nota || '');
+    } else {
+      div.className = 'tl tl-sub';
+      div.innerHTML = `<span class="ico">${t.ico}</span><span class="lab">${esc(BM.label(e))}${notes.length ? `<span class="notes">${notes.map(n => '– ' + esc(n)).join('\n')}</span>` : ''}</span><span class="tm">${hhmm(e.ts)}</span>`;
+    }
+    div.onclick = () => openForm(e.type, e);
+    tl.appendChild(div);
+  }
+  if (s.open && s.open.start >= d0 && now < BM.dayEnd(d0) + DAY){
+    const live = document.createElement('div');
+    live.className = 'tl tl-live';
+    live.textContent = `💤 dormindo há ${dur(now - s.open.start)}…`;
+    tl.appendChild(live);
+  }
+}
+
+$('prev').onclick = () => { viewDay = BM.shiftDay(viewDay, -1); renderRotina(); };
+$('next').onclick = () => { viewDay = BM.shiftDay(viewDay, 1); renderRotina(); };
+$('todayBtn').onclick = () => { viewDay = BM.dayStart(Date.now(), cfg()); renderRotina(); };
+
+const dayText = () => BM.exportDay(db.events, cfg(), viewDay, Date.now());
+async function copyText(txt){
+  try { await navigator.clipboard.writeText(txt); return true; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+}
+$('copyBtn').onclick = async () => toast(await copyText(dayText()) ? '📋 Texto da rotina copiado' : 'Não consegui copiar');
+$('shareBtn').onclick = async () => {
+  const txt = dayText();
+  if (navigator.share){ try { await navigator.share({ title: 'Rotina ' + cfg().name, text: txt }); } catch {} }
+  else toast(await copyText(txt) ? '📋 Copiado (compartilhar não disponível aqui)' : 'Não consegui copiar');
+};
+
+/* ---------- importação / backup ---------- */
+function mergeEvents(list){
+  const seen = new Set(db.events.map(e => e.type + '|' + Math.floor(e.ts / 60000)));
+  let added = 0, dup = 0;
+  for (const e of list){
+    const k = e.type + '|' + Math.floor(e.ts / 60000);
+    if (seen.has(k)) { dup++; continue; }
+    const ne = { id: e.id || newId(), type: e.type, ts: e.ts, extra: e.extra || {}, mtime: e.mtime || Date.now() };
+    seen.add(k); db.events.push(ne); BMSync.mark(ne.id); added++;
+  }
+  save(); return { added, dup };
+}
+$('importBtn').onclick = () => {
+  const today = new Date();
+  $('dlgTitle').textContent = '📥 Importar anotação';
+  $('dlgBody').innerHTML = `<p class="muted" style="margin:0;font-size:.88rem">Cole o texto no mesmo formato que você já usa (“ROTINA…”, data, “09:23 - dormiu”, “> Mamá - 10:38”, “> - observação”). TA e TS são recalculados automaticamente.</p>
+    <label class="lbl">Texto</label><textarea name="txt" rows="10" placeholder="11/11/2026&#10;&#10;07:00 - acordou&#10;> TF (xixi e cocô) - 8:00&#10;> Mamá - 9:07&#10;9:23 - dormiu"></textarea>
+    <label class="lbl">Data a usar se o texto não tiver data</label><input type="date" name="base" value="${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}">`;
+  $('dlgRow').innerHTML = `<span class="sp"></span><button type="button" class="cancel" id="dlgCancel">Cancelar</button><button type="submit" class="ok">Importar</button>`;
+  const dlg = $('dlg'); $('dlgCancel').onclick = () => dlg.close();
+  $('dlgForm').onsubmit = e => {
+    e.preventDefault();
+    const fd = new FormData($('dlgForm'));
+    const [y, m, d] = String(fd.get('base') || '').split('-').map(Number);
+    const list = BM.parseNote(String(fd.get('txt') || ''), y ? new Date(y, m - 1, d) : null);
+    if (!list.length){ toast('Não encontrei registros no texto'); return; }
+    const r = mergeEvents(list);
+    dlg.close(); viewDay = BM.dayStart(list.find(x => x.type !== 'nota')?.ts ?? list[0].ts, cfg());
+    showTab('rotina'); render();
+    toast(`📥 ${r.added} registros importados${r.dup ? ` (${r.dup} já existiam)` : ''}`);
+  };
+  dlg.showModal();
+};
+
+function download(name, text, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+const stamp = () => new Date().toISOString().slice(0, 10);
+$('backupBtn').onclick = () => download(`baby-monitor-backup-${stamp()}.json`, JSON.stringify(db, null, 1), 'application/json');
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.events)) throw 0;
+    const r = mergeEvents(data.events);
+    if (data.cfg && db.cfg.name === BM.DEFAULT_CFG.name) db.cfg = { ...db.cfg, ...data.cfg };
+    else if (data.name && db.cfg.name === BM.DEFAULT_CFG.name) db.cfg.name = data.name;
+    save(); render(); toast(`💾 Backup restaurado (${r.added} novos)`);
+  } catch { toast('Arquivo inválido'); }
+  e.target.value = '';
+};
+$('csvBtn').onclick = () => {
+  const info = BM.annotate(db.events, cfg());
+  const rows = [['data', 'hora', 'evento', 'detalhes']];
+  for (const e of db.events){
+    rows.push([new Date(e.ts).toLocaleDateString('pt-BR'), hhmm(e.ts), BM.label(e), detailOf(e, info)]);
+  }
+  const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  download(`baby-monitor-${stamp()}.csv`, csv, 'text/csv');
+};
+
+/* ---------- configurações ---------- */
+$('cfgBtn').onclick = () => {
+  const c = cfg();
+  const hours = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, k) => a + k).map(h => `<option value="${h}"${h === sel ? ' selected' : ''}>${pad(h)}:00</option>`).join('');
+  $('dlgTitle').textContent = '⚙️ Configurações';
+  $('dlgBody').innerHTML = `
+    <label class="lbl">Nome do bebê</label><input name="name" value="${esc(c.name)}" required>
+    <label class="lbl">Quem cuida (separado por vírgula)</label><input name="care" value="${esc(c.caregivers.join(', '))}" placeholder="Mamãe, Papai, Vovó">
+    <label class="lbl">O dia da rotina começa às</label><select name="ds">${hours(0, 12, c.dayStartH)}</select>
+    <label class="lbl">Sono que começa a partir de … conta como noite</label><select name="ns">${hours(16, 23, c.nightStartH)}</select>
+    <label class="lbl">Janela de sono alvo em minutos (0 = desligado)</label><input name="ww" type="number" min="0" step="5" inputmode="numeric" value="${esc(c.wakeWindowMin || 0)}">
+    <p class="muted" style="font-size:.8rem;margin:6px 0 0">A janela mostra uma barra no “Agora” avisando quando o tempo acordado (TA) chega no limite. Ex.: 135 = 2h15.</p>`;
+  $('dlgRow').innerHTML = `<span class="sp"></span><button type="button" class="cancel" id="dlgCancel">Cancelar</button><button type="submit" class="ok">Salvar</button>`;
+  const dlg = $('dlg'); $('dlgCancel').onclick = () => dlg.close();
+  $('dlgForm').onsubmit = e => {
+    e.preventDefault();
+    const fd = new FormData($('dlgForm'));
+    db.cfg = { ...c,
+      name: String(fd.get('name')).trim() || c.name,
+      caregivers: String(fd.get('care')).split(',').map(s => s.trim()).filter(Boolean),
+      dayStartH: Number(fd.get('ds')), nightStartH: Number(fd.get('ns')),
+      wakeWindowMin: Math.max(0, Number(fd.get('ww')) || 0) };
+    db.cfgMtime = Date.now();
+    save(); BMSync.markCfg(); viewDay = BM.dayStart(Date.now(), db.cfg); dlg.close(); render(); toast('Configurações salvas');
+  };
+  dlg.showModal();
+};
+
+/* ---------- sincronização (Supabase) ---------- */
+const SYNC_ICO = { local: '📱', syncing: '🔄', ok: '☁️', offline: '📴', error: '⚠️' };
+function updateSyncBtn(){
+  const s = BMSync.state();
+  $('syncBtn').textContent = SYNC_ICO[s.status] || '☁️';
+  $('syncBtn').title = s.connected ? (s.statusMsg || 'Sincronizado') + (s.pending ? ` · ${s.pending} pendente(s)` : '') : 'Só neste aparelho — toque para sincronizar';
+}
+function dlgButtons(html){ $('dlgRow').innerHTML = html; }
+function openSync(prefill){
+  const s = BMSync.state(), dlg = $('dlg');
+  $('dlgTitle').textContent = '☁️ Sincronização da família';
+  $('dlgForm').onsubmit = e => e.preventDefault();
+  if (!s.connected){
+    $('dlgBody').innerHTML = `
+      <p style="margin:4px 0 10px">Hoje os registros ficam <b>só neste aparelho</b>. Conecte para que todos que cuidam do ${esc(cfg().name)} vejam e registrem a mesma rotina, em tempo real.</p>
+      <label class="lbl">Primeiro aparelho da família</label>
+      <button type="button" class="ok" id="syCreate" style="width:100%;padding:12px;border:none;border-radius:12px;cursor:pointer">Criar família na nuvem</button>
+      <p class="muted" style="font-size:.8rem;margin:6px 0 0">Os ${db.events.length} registros deste aparelho são enviados. Depois é só mandar o link de convite.</p>
+      <label class="lbl" style="margin-top:18px">Já tem família? Cole o link ou código de convite</label>
+      <input name="code" id="syCode" autocomplete="off" placeholder="https://…#familia=…" value="${esc(prefill || '')}">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.88rem"><input type="checkbox" id="syKeep" ${db.events.length ? 'checked' : ''} style="width:auto"> Juntar os ${db.events.length} registros deste aparelho com os da família</label>
+      <button type="button" id="syJoin" style="width:100%;margin-top:10px;padding:12px;border:1px solid var(--sleep);color:var(--sleep);background:none;border-radius:12px;cursor:pointer;font-weight:600">Entrar na família</button>`;
+    dlgButtons(`<span class="sp"></span><button type="button" class="cancel" id="dlgCancel">Fechar</button>`);
+    $('syCreate').onclick = async e => {
+      e.currentTarget.disabled = true; e.currentTarget.textContent = 'Criando…';
+      try { await BMSync.createFamily(); toast('☁️ Família criada! Agora envie o convite'); openSync(); }
+      catch { toast('Não consegui conectar. Verifique a internet.'); openSync(); }
+    };
+    $('syJoin').onclick = async e => {
+      const code = $('syCode').value;
+      if (!BMSync.parseCode(code)){ toast('Link ou código inválido'); return; }
+      e.currentTarget.disabled = true; e.currentTarget.textContent = 'Entrando…';
+      try { await BMSync.joinFamily(code, $('syKeep').checked); dlg.close(); viewDay = BM.dayStart(Date.now(), cfg()); render(); toast('☁️ Conectado à família!'); }
+      catch (err){ toast(/encontrada|inválido/.test(err.message) ? 'Código não encontrado' : 'Sem conexão — tente de novo'); openSync(code); }
+    };
+  } else {
+    const link = BMSync.inviteLink(), isFile = location.protocol === 'file:';
+    $('dlgBody').innerHTML = `
+      <p style="margin:4px 0 6px">${SYNC_ICO[s.status]} <b>Conectado.</b> ${esc(s.statusMsg)}${s.pending ? ` · ${s.pending} registro(s) aguardando envio` : ''}</p>
+      <label class="lbl">Convide quem cuida junto (mande por WhatsApp)</label>
+      <div class="toolrow" style="margin-top:0">
+        <button type="button" id="syShare">📤 Enviar convite</button>
+        <button type="button" id="syCopy">📋 Copiar link</button>
+        <button type="button" id="sySync">🔄 Sincronizar agora</button>
+      </div>
+      ${isFile ? `<p class="muted" style="font-size:.8rem">Este app está aberto como arquivo no computador; no outro aparelho, abra o app pelo endereço publicado e cole este código em “Entrar na família”:</p>` : ''}
+      <label class="lbl">Código da família (é a “chave” — compartilhe só com quem cuida)</label>
+      <input readonly value="${esc(s.code)}" onclick="this.select()">
+      <label class="lbl" style="margin-top:18px">Desconectar</label>
+      <button type="button" class="danger" id="syLeave" style="padding:9px 14px;border-radius:10px;cursor:pointer">Desconectar este aparelho</button>
+      <p class="muted" style="font-size:.8rem;margin:6px 0 0">Os registros continuam neste aparelho e na nuvem; só para de sincronizar.</p>`;
+    dlgButtons(`<span class="sp"></span><button type="button" class="cancel" id="dlgCancel">Fechar</button>`);
+    const msg = `Entre na rotina do ${cfg().name} no Baby Monitor: ${link}`;
+    $('syShare').onclick = async () => {
+      if (navigator.share && !isFile){ try { await navigator.share({ title: 'Baby Monitor', text: msg }); } catch {} }
+      else toast(await copyText(isFile ? s.code : msg) ? '📋 Convite copiado' : 'Não consegui copiar');
+    };
+    $('syCopy').onclick = async () => toast(await copyText(isFile ? s.code : link) ? '📋 Copiado' : 'Não consegui copiar');
+    $('sySync').onclick = async () => { await BMSync.syncNow(); openSync(); };
+    $('syLeave').onclick = e => {
+      const b = e.currentTarget;
+      if (!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent = 'Toque de novo para desconectar'; return; }
+      BMSync.leave(); openSync(); toast('Desconectado — registros ficam só neste aparelho');
+    };
+  }
+  $('dlgCancel').onclick = () => dlg.close();
+  if (!dlg.open) dlg.showModal();
+}
+$('syncBtn').onclick = () => openSync();
+
+/* ---------- indicadores ---------- */
+const num = n => (n == null || isNaN(n)) ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const durOr = ms => (ms == null || isNaN(ms)) ? '—' : dur(ms);
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+
+function periodStats(days, pre){
+  const c = cfg(), now = Date.now();
+  const sums = days.map(d0 => BM.daySummary(db.events, c, d0, now, pre)).filter(s => s.evs.length);
+  const per = f => sums.length ? sums.reduce((a, s) => a + f(s), 0) / sums.length : null;
+  const evs = sums.flatMap(s => s.evs);
+  const count = p => per(s => s.evs.filter(p).length);
+  const feeds = evs.filter(BM.isFeed).sort((a, b) => a.ts - b.ts);
+  const gaps = []; for (let k = 1; k < feeds.length; k++){ const g = feeds[k].ts - feeds[k-1].ts; if (g < 8 * 3600000) gaps.push(g); }
+  const temps = evs.filter(e => e.type === 'febre').map(e => Number(e.extra?.temp)).filter(x => x > 0);
+  const naps = sums.flatMap(s => s.napDurs), tas = sums.flatMap(s => s.tas);
+  return {
+    dias: sums.length,
+    sono: per(s => s.sleepMs), dia: per(s => s.napMs), noite: per(s => s.nightMs), sonecas: per(s => s.naps),
+    napAvg: avg(naps), napMax: naps.length ? Math.max(...naps) : null,
+    taAvg: avg(tas), taMax: tas.length ? Math.max(...tas) : null,
+    feeds: per(s => s.feeds), feedGap: avg(gaps), ml: per(s => s.ml), meals: per(s => s.meals),
+    xixi: per(s => s.xixi), coco: per(s => s.coco),
+    banho: count(e => e.type === 'banho'), remedio: count(e => e.type === 'remedio'), choro: count(e => e.type === 'chorou'),
+    tempMax: temps.length ? Math.max(...temps) : null,
+  };
+}
+function renderIndicadores(){
+  const c = cfg(), now = Date.now(), today = BM.dayStart(now, c);
+  const pre = { info: BM.annotate(db.events, c), ivs: BM.sleepIntervals(db.events, now) };
+  const range = n => Array.from({ length: n }, (_, k) => BM.shiftDay(today, -k));
+  const first = db.events.length ? BM.dayStart(db.events[0].ts, c) : today;
+  const allN = Math.min(3650, Math.round((today - first) / DAY) + 1);
+  const cols = [['Hoje', periodStats([today], pre)], ['7 dias', periodStats(range(7), pre)], ['30 dias', periodStats(range(30), pre)], ['Tudo', periodStats(range(allN), pre)]];
+  const rows = [
+    ['😴 Sono'],
+    ['Sono total por dia', s => durOr(s.sono)],
+    ['Sonecas por dia', s => num(s.sonecas)],
+    ['Sono diurno (sonecas) por dia', s => durOr(s.dia)],
+    ['Sono noturno por dia', s => durOr(s.noite)],
+    ['Duração média da soneca', s => durOr(s.napAvg)],
+    ['Maior soneca', s => durOr(s.napMax)],
+    ['TA médio (tempo acordado)', s => durOr(s.taAvg)],
+    ['Maior TA', s => durOr(s.taMax)],
+    ['🍼 Alimentação'],
+    ['Mamadas por dia', s => num(s.feeds)],
+    ['Intervalo médio entre mamadas', s => durOr(s.feedGap)],
+    ['Mamadeira por dia', s => s.ml ? num(s.ml) + ' ml' : '—'],
+    ['Refeições por dia', s => num(s.meals)],
+    ['🧷 Fraldas'],
+    ['Xixi por dia', s => num(s.xixi)],
+    ['Cocô por dia', s => num(s.coco)],
+    ['✨ Outros'],
+    ['Banhos por dia', s => num(s.banho)],
+    ['Remédios por dia', s => num(s.remedio)],
+    ['Choro/cólica por dia', s => num(s.choro)],
+    ['Temperatura máxima', s => s.tempMax == null ? '—' : num(s.tempMax) + ' °C' + (s.tempMax >= 37.8 ? ' ⚠️' : '')],
+  ];
+  let h = `<thead><tr><th>Indicador</th>${cols.map(([n, s]) => `<th>${n}<br><small>${s.dias} dia${s.dias === 1 ? '' : 's'}</small></th>`).join('')}</tr></thead><tbody>`;
+  for (const [label, fn] of rows){
+    if (!fn){ h += `<tr class="grp"><td colspan="${cols.length + 1}">${label}</td></tr>`; continue; }
+    h += `<tr><td>${label}</td>${cols.map(([, s]) => `<td>${s.dias ? fn(s) : '—'}</td>`).join('')}</tr>`;
+  }
+  $('kpi').innerHTML = h + '</tbody>';
+
+  const days = range(14).reverse().map(d0 => {
+    const s = BM.daySummary(db.events, c, d0, now, pre);
+    const label = d0 === today ? 'Hoje' : new Date(d0).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' }).replace('.', '');
+    return { label, nap: s.napMs, night: s.nightMs, feeds: s.feeds };
+  });
+  const maxS = Math.max(...days.map(d => d.nap + d.night), 1);
+  $('barsSono').innerHTML = days.map(d => `<div class="bar"><span class="l">${d.label}</span><div class="tr">
+    <div class="fl" style="background:var(--sleep);width:${(d.nap / maxS * 100).toFixed(1)}%"></div>
+    <div class="fl" style="background:var(--night);width:${(d.night / maxS * 100).toFixed(1)}%"></div></div>
+    <span class="v">${d.nap + d.night ? dur(d.nap + d.night) : '—'}</span></div>`).join('');
+  const maxF = Math.max(...days.map(d => d.feeds), 1);
+  $('barsMama').innerHTML = days.map(d => `<div class="bar"><span class="l">${d.label}</span><div class="tr"><div class="fl" style="background:var(--food);width:${(d.feeds / maxF * 100).toFixed(1)}%"></div></div><span class="v">${d.feeds || '—'}</span></div>`).join('');
+}
+
+/* ---------- abas e renderização ---------- */
+let aba = 'agora';
+try { const a = localStorage.getItem('babymonitor.aba'); if (['agora', 'rotina', 'ind'].includes(a)) aba = a; } catch {}
+function showTab(id){
+  aba = id;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+  for (const t of ['agora', 'rotina', 'ind']) $('tab-' + t).hidden = t !== id;
+  try { localStorage.setItem('babymonitor.aba', id); } catch {}
+  render();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+function render(){
+  $('title').textContent = '👶 ' + cfg().name;
+  document.title = cfg().name + ' · Baby Monitor';
+  if (aba === 'agora'){ renderStatus(); renderRecent(); }
+  if (aba === 'rotina') renderRotina();
+  if (aba === 'ind') renderIndicadores();
+}
+function tick(){ $('clock').textContent = hhmm(Date.now()); if (!$('dlg').open) render(); }
+showTab(aba); tick(); setInterval(tick, 30000);
+
+BMSync.init({
+  getDb: () => db,
+  saveLocal: save,
+  onRemote: () => { if (!$('dlg').open) render(); },
+  onStatus: updateSyncBtn,
+});
+updateSyncBtn();
+// link de convite: index.html#familia=CÓDIGO
+(() => {
+  const code = BMSync.parseCode(location.hash);
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (BMSync.state().code !== code) openSync(location.href.split('#')[0] + '#familia=' + code);
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
